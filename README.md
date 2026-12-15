@@ -93,3 +93,5 @@ MIT — see [LICENSE](./LICENSE).
 - **Cursor IDE:** `/add-plugin goldmarklabs/crispparse-mcp`
 - **Gemini CLI:** `gemini extensions install https://github.com/goldmarklabs/crispparse-mcp`
 - **Codex CLI:** `$skill-installer https://github.com/goldmarklabs/crispparse-mcp`
+
+[![M8ven Score](https://m8ven.ai/badge/mcp/goldmarklabs-crispparse-mcp-wuwvus?v=0d6c6c7a2d6c1e5728e08cffcafaa9f5)](https://m8ven.ai/mcp/goldmarklabs-crispparse-mcp-wuwvus?s=readme)
