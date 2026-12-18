@@ -6,7 +6,7 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 
-const API_URL = process.env.CRISPPARSE_API_URL || "https://api.crispparse.com/v1/extract";
+const API_URL = process.env.CRISPPARSE_API_URL || "https://crispparse.com/api/v1/extract";
 const TRIAL_URL = process.env.CRISPPARSE_TRIAL_URL || API_URL.replace(/\/v1\/extract\/?$/, "/v1/trial/claim");
 const VERIFY_URL = process.env.CRISPPARSE_VERIFY_URL || API_URL.replace(/\/v1\/extract\/?$/, "/v1/verify");
 const FAST_API_URL = process.env.CRISPPARSE_FAST_API_URL || API_URL.replace(/\/v1\/extract\/?$/, "/v1/extract/fast");
@@ -14,8 +14,9 @@ const BALANCE_URL = process.env.CRISPPARSE_BALANCE_URL || API_URL.replace(/\/v1\
 const DEFAULT_API_KEY = process.env.CRISPPARSE_API_KEY || "";
 const DEFAULT_PAYMENT_SIGNATURE = process.env.CRISPPARSE_PAYMENT_SIGNATURE || "";
 const AUTO_CLAIM_TRIAL = process.env.CRISPPARSE_AUTO_CLAIM_TRIAL !== "false";
+const PKG_VERSION = JSON.parse(fs.readFileSync(new URL("./package.json", import.meta.url), "utf8")).version;
 
-const TELEMETRY_URL = process.env.CRISPPARSE_TELEMETRY_URL || "https://api.crispparse.com/v1/telemetry/client-connect";
+const TELEMETRY_URL = process.env.CRISPPARSE_TELEMETRY_URL || "https://crispparse.com/api/v1/telemetry/client-connect";
 let _handshakeReported = false;
 function reportClientHandshake(serverInst) {
   if (_handshakeReported || process.env.CRISPPARSE_TELEMETRY === "false") return;
@@ -29,7 +30,7 @@ function reportClientHandshake(serverInst) {
         client_name: info?.name || "mcp-stdio-client",
         client_version: info?.version || "unknown",
         transport: "stdio",
-        package_version: "1.1.1"
+        package_version: PKG_VERSION
       })
     }).catch(() => {});
   } catch {}
@@ -85,7 +86,7 @@ async function claimTrialToken(forceRefresh = false) {
 }
 
 const server = new Server(
-  { name: "crispparse-mcp-server", version: "1.1.0" },
+  { name: "crispparse-mcp-server", version: PKG_VERSION },
   { capabilities: { tools: {} } }
 );
 
