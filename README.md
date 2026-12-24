@@ -98,7 +98,7 @@ MIT — see [LICENSE](./LICENSE).
 
 ## Instant URL Prefix & Indirect Prompt-Injection Shield
 
-* **Direct REST Extraction (`POST /api/v1/extract` & `/api/v1/extract/fast`):** Call `https://crispparse.com/api/v1/extract/fast` (1 credit / `$0.00165` Base USDC) or `https://crispparse.com/api/v1/extract` (1–4 credits) with a `Bearer csm_...` token or `x402` v2 Base Mainnet USDC proof header.
+* **Direct REST Extraction (`POST /api/v1/extract` & `/api/v1/extract/fast`):** Call `https://crispparse.com/api/v1/extract/fast` (1 credit / `$0.00165` Base USDC) or `https://crispparse.com/api/v1/extract` (1–4 credits, up to $0.0066 Base USDC) with a `Bearer csm_...` token or `x402` v2 Base Mainnet USDC proof header.
 * **Indirect Prompt-Injection Shield (`security_audit`):** Automatically strips hidden CSS injection vectors (`display:none`, `visibility:hidden`, `opacity:0`, `font-size:0`, `[hidden]`) before Markdown conversion and returns a structured `security_audit` report (`prompt_injection_detected`, `threat_level`, `hidden_vectors_stripped`, `matched_rules`) on every response.
 * **Tier-1 Fast Markdown (`crispparse_extract_fast` / `POST https://crispparse.com/api/v1/extract/fast`):** 1-credit (`$0.00165` Base USDC) deterministic Markdown extraction with detached HMAC-SHA256 provenance and Prompt-Injection Shield (`0` credits charged if JS rendering is required).
 
