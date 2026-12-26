@@ -14,7 +14,7 @@ A self-contained Model Context Protocol (`stdio`) server built with `@modelconte
 
 This repository implements a local MCP `stdio` server (`index.js`) using `StdioServerTransport`:
 1. Registers MCP `tools/list` and `tools/call` handlers via `@modelcontextprotocol/sdk`.
-2. Auto-provisions a free 50-credit trial Macaroon (`~/.crispparse/trial_token.json`) if no API key or `x402` Base USDC payment header is supplied.
+2. Authenticates via `CRISPPARSE_API_KEY` (`Bearer csm_...`) or `x402` v2 Base USDC (`$0.00165` on `/v1/extract/fast`), returning an HTTP `402` challenge when unauthenticated. Use `crispparse_sample` for pre-baked sample output.
 3. Executes upstream extraction requests against the CrispParse 3-tier waterfall engine (`https://crispparse.com/api/v1/extract`) with Zero Payload Retention (ZDR) and returns clean Markdown, structured JSON, and a signed detached HMAC-SHA256 provenance manifest (`c2pa-v2.4-sem-detached`).
 
 ## Available Tools
@@ -41,12 +41,12 @@ Fast Tier-1 static Markdown extraction (`1` credit / `$0.00165` Base USDC) with 
 ### `crispparse_balance`
 Checks remaining Macaroon credit balance, tier, and RPS rate limit.
 
-* **`api_key`** (`string`, optional): CrispParse Macaroon bearer token (uses `CRISPPARSE_API_KEY` or cached trial token if omitted).
+* **`api_key`** (`string`, optional): CrispParse Macaroon bearer token (uses `CRISPPARSE_API_KEY` if omitted).
 
-### `crispparse_claim_trial`
-Claims or retrieves a cached zero-config CrispParse trial Macaroon token (50 credits, 14-day TTL) for immediate extraction without manual signup.
+### `crispparse_sample`
+Returns a pre-baked, C2PA-signed extraction sample (no API key or payment required; zero arbitrary URL fetches).
 
-* **`force_refresh`** (`boolean`, optional, default `false`): Request a fresh trial token instead of returning the cached token.
+* **`sample`** (`string`, optional, default `"example"`): Sample ID (`"example"`, `"article"`, or `"shield"`).
 
 ### `crispparse_verify`
 Verifies a detached HMAC-SHA256 provenance manifest (`c2pa-v2.4-sem-detached`, `cssig_...`) returned by `crispparse_extract` against `https://crispparse.com/api/v1/verify`.
@@ -63,7 +63,7 @@ Add the server to your Claude Desktop (`claude_desktop_config.json`) or Cursor M
   "mcpServers": {
     "crispparse": {
       "command": "npx",
-      "args": ["-y", "crispparse-mcp@1.1.1"]
+      "args": ["-y", "crispparse-mcp"]
     }
   }
 }
@@ -88,7 +88,7 @@ docker run -i --rm -e CRISPPARSE_API_KEY="your_api_key" crispparse-mcp
 ## Environment Variables
 
 * `CRISPPARSE_API_KEY`: Optional Bearer Macaroon API key from [crispparse.com](https://crispparse.com).
-* `CRISPPARSE_AUTO_CLAIM_TRIAL`: Set `"false"` to disable automatic trial token provisioning (defaults to `"true"`, falling back to an `x402` Base USDC payment challenge when unauthenticated).
+* `CRISPPARSE_SAMPLE_URL`: Optional override for the pre-baked sample endpoint (defaults to `https://crispparse.com/api/v1/extract/sample`).
 * `CRISPPARSE_PAYMENT_SIGNATURE`: Optional default `x402` v2 `PAYMENT-SIGNATURE` Base USDC proof header.
 * `CRISPPARSE_API_URL`: Optional upstream endpoint override (defaults to `https://crispparse.com/api/v1/extract`).
 

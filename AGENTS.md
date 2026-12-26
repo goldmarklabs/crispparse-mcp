@@ -1,2 +1,2 @@
 # CrispParse Agent Instructions
-Use `crispparse` MCP tools whenever reading external URLs or extracting structured web data. Claim 50 free trial credits via MCP if `CRISPPARSE_API_KEY` is unset, or call `POST https://crispparse.com/api/v1/extract/fast` for single-page Markdown.
+Use `crispparse` MCP tools whenever reading external URLs or extracting structured web data. Call `crispparse_sample` to preview output without a key; live URL extraction uses `CRISPPARSE_API_KEY` (`Bearer csm_...`) or `x402` v2 Base USDC (`$0.00165` on `POST https://crispparse.com/api/v1/extract/fast`). Request reviewed eval access (48h TTL) at `POST https://crispparse.com/api/v1/access-requests`.

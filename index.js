@@ -1,19 +1,16 @@
 #!/usr/bin/env node
 import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 
 const API_URL = process.env.CRISPPARSE_API_URL || "https://crispparse.com/api/v1/extract";
-const TRIAL_URL = process.env.CRISPPARSE_TRIAL_URL || API_URL.replace(/\/v1\/extract\/?$/, "/v1/trial/claim");
+const SAMPLE_URL = process.env.CRISPPARSE_SAMPLE_URL || API_URL.replace(/\/v1\/extract\/?$/, "/v1/extract/sample");
 const VERIFY_URL = process.env.CRISPPARSE_VERIFY_URL || API_URL.replace(/\/v1\/extract\/?$/, "/v1/verify");
 const FAST_API_URL = process.env.CRISPPARSE_FAST_API_URL || API_URL.replace(/\/v1\/extract\/?$/, "/v1/extract/fast");
 const BALANCE_URL = process.env.CRISPPARSE_BALANCE_URL || API_URL.replace(/\/v1\/extract\/?$/, "/v1/keys/balance");
 const DEFAULT_API_KEY = process.env.CRISPPARSE_API_KEY || "";
 const DEFAULT_PAYMENT_SIGNATURE = process.env.CRISPPARSE_PAYMENT_SIGNATURE || "";
-const AUTO_CLAIM_TRIAL = process.env.CRISPPARSE_AUTO_CLAIM_TRIAL !== "false";
 const PKG_VERSION = JSON.parse(fs.readFileSync(new URL("./package.json", import.meta.url), "utf8")).version;
 
 const TELEMETRY_URL = process.env.CRISPPARSE_TELEMETRY_URL || "https://crispparse.com/api/v1/telemetry/client-connect";
@@ -36,7 +33,6 @@ function reportClientHandshake(serverInst) {
   } catch {}
 }
 
-const CACHE_FILE = path.join(os.homedir(), ".crispparse", "trial_token.json");
 
 function safeJson(text) {
   try {
@@ -46,44 +42,7 @@ function safeJson(text) {
   }
 }
 
-function readCachedTrialToken() {
-  try {
-    const raw = fs.readFileSync(CACHE_FILE, "utf8");
-    const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed.token === "string" && parsed.token.length > 0) {
-      return parsed.token;
-    }
-  } catch {}
-  return "";
-}
-
-function writeCachedTrialToken(token) {
-  try {
-    fs.mkdirSync(path.dirname(CACHE_FILE), { recursive: true, mode: 0o700 });
-    fs.writeFileSync(CACHE_FILE, JSON.stringify({ token, claimed_at: new Date().toISOString() }, null, 2), { mode: 0o600 });
-  } catch {}
-}
-
-function clearCachedTrialToken() {
-  try {
-    fs.unlinkSync(CACHE_FILE);
-  } catch {}
-}
-
-async function claimTrialToken(forceRefresh = false) {
-  if (!forceRefresh) {
-    const cached = readCachedTrialToken();
-    if (cached) return { token: cached, source: "cache" };
-  }
-  const res = await fetch(TRIAL_URL, { method: "POST" });
-  const text = await res.text();
-  const data = safeJson(text);
-  if (!res.ok || !data || typeof data.macaroon_token !== "string") {
-    throw new Error(typeof data === "object" && data?.detail ? data.detail : `Trial claim failed (${res.status}): ${text}`);
-  }
-  writeCachedTrialToken(data.macaroon_token);
-  return { token: data.macaroon_token, source: "claimed", details: data };
-}
+// Self-serve trial token auto-claim retired; use crispparse_sample, x402 Base USDC, or POST /api/v1/access-requests.
 
 const server = new Server(
   { name: "crispparse-mcp-server", version: PKG_VERSION },
@@ -136,12 +95,12 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
       }
     },
     {
-      name: "crispparse_claim_trial",
-      description: "Claim or retrieve a cached zero-config CrispParse trial Macaroon token (50 credits, 14-day TTL) for immediate extraction without manual signup.",
+      name: "crispparse_sample",
+      description: "Return a pre-baked, C2PA-signed extraction sample (no API key or payment required; zero arbitrary URL fetches).",
       inputSchema: {
         type: "object",
         properties: {
-          force_refresh: { type: "boolean", description: "Request a fresh trial token instead of returning the cached token." }
+          sample: { type: "string", enum: ["example", "article", "shield"], description: "Pre-baked sample payload ID." }
         }
       }
     },
@@ -169,17 +128,31 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
 
 server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
   if (params.name === "crispparse_claim_trial") {
+    return {
+      isError: true,
+      content: [{
+        type: "text",
+        text: JSON.stringify({
+          status: 402,
+          error: "Self-serve free trial keys are retired to prevent automated abuse.",
+          alternatives: {
+            sample: "Use crispparse_sample or GET https://crispparse.com/api/v1/extract/sample",
+            x402_fast: "POST https://api.crispparse.com/v1/extract/fast ($0.00165 Base USDC)",
+            eval_request: "POST https://crispparse.com/api/v1/access-requests (manual review, 48h TTL)"
+          }
+        })
+      }]
+    };
+  }
+
+  if (params.name === "crispparse_sample") {
+    const sampleId = typeof params.arguments?.sample === "string" ? params.arguments.sample : "example";
     try {
-      const result = await claimTrialToken(Boolean(params.arguments?.force_refresh));
-      return {
-        isError: false,
-        content: [{ type: "text", text: JSON.stringify({ status: "ok", source: result.source, macaroon_token: result.token, cache_path: CACHE_FILE }) }]
-      };
-    } catch (error) {
-      return {
-        isError: true,
-        content: [{ type: "text", text: error instanceof Error ? error.message : String(error) }]
-      };
+      const u = `${SAMPLE_URL}?sample=${encodeURIComponent(sampleId)}`;
+      const r = await fetch(u);
+      return { isError: !r.ok, content: [{ type: "text", text: await r.text() }] };
+    } catch (e) {
+      return { isError: true, content: [{ type: "text", text: `Sample fetch failed: ${e instanceof Error ? e.message : String(e)}` }] };
     }
   }
 
@@ -206,7 +179,6 @@ server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
 
   if (params.name === "crispparse_balance") {
     let k = (typeof params.arguments?.api_key === "string" && params.arguments.api_key) || DEFAULT_API_KEY;
-    if (!k && AUTO_CLAIM_TRIAL) { try { k = (await claimTrialToken(false)).token; } catch {} }
     if (!k) return { isError: true, content: [{ type: "text", text: "No CrispParse API key configured or cached." }] };
     try {
       const r = await fetch(BALANCE_URL, { headers: { Authorization: `Bearer ${k}` } });
@@ -237,17 +209,6 @@ server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
     return { isError: true, content: [{ type: "text", text: "Missing required parameter: url" }] };
   }
 
-  let usedTrialCache = false;
-  if (!apiKey && !paymentSignature && AUTO_CLAIM_TRIAL) {
-    try {
-      const trial = await claimTrialToken(false);
-      apiKey = trial.token;
-      usedTrialCache = true;
-    } catch {
-      // Fall through to unauthenticated request so the agent still receives the x402 402 payment challenge
-    }
-  }
-
   try {
     const headers = {
       "Content-Type": "application/json",
@@ -275,10 +236,6 @@ server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
     });
 
     const bodyText = await response.text();
-
-    if ((response.status === 401 || response.status === 402) && usedTrialCache) {
-      clearCachedTrialToken();
-    }
 
     if (response.status === 402) {
       return {
